@@ -1,8 +1,21 @@
 // @ts-check
+import { fileURLToPath } from "node:url";
 import { defineConfig, fontProviders } from "astro/config";
 
 // The fonts come from their npm packages, so a build never fetches them.
 const npm = fontProviders.npm({ remote: false });
+// With `remote: false`, unifont returns `file:` URLs, which Astro tries to fetch() and fails.
+// Turn them into paths so Astro reads them from disk: https://github.com/withastro/astro/issues/18748
+const resolveNpmFont = npm.resolveFont.bind(npm);
+npm.resolveFont = async (options) => {
+  const result = await resolveNpmFont(options);
+  for (const font of result?.fonts ?? []) {
+    for (const source of font.src) {
+      if ("url" in source && source.url.startsWith("file:")) source.url = fileURLToPath(source.url);
+    }
+  }
+  return result;
+};
 
 export default defineConfig({
   site: "https://ui.praveenjuge.com",
